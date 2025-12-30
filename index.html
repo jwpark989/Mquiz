@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>전신 근육 기시·정지 퀴즈 (완전판)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{
+  font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+  background:#f2f2f7;
+  padding:20px;
+}
+.card{
+  background:#fff;
+  padding:20px;
+  border-radius:14px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.1);
+}
+select,button{
+  width:100%;
+  padding:12px;
+  margin-top:10px;
+  font-size:15px;
+  border-radius:10px;
+}
+button{
+  border:none;
+  background:#007aff;
+  color:white;
+}
+.secondary{
+  background:#ff3b30;
+}
+.answer{
+  display:none;
+  margin-top:15px;
+  line-height:1.6;
+}
+.small{font-size:14px;color:#555;}
+</style>
+</head>
+
+<body>
+<div class="card">
+
+  <select id="partSelect">
+    <option value="all">전체</option>
+    <option value="neck">목</option>
+    <option value="back">등</option>
+    <option value="chest">가슴</option>
+    <option value="abdomen">복부</option>
+    <option value="upper">상지</option>
+    <option value="lower">하지</option>
+    <option value="wrong">오답만</option>
+  </select>
+
+  <select id="modeSelect">
+    <option value="random">랜덤</option>
+    <option value="origin">기시만</option>
+    <option value="insertion">정지만</option>
+    <option value="both">기시 + 정지</option>
+  </select>
+
+  <h2 id="question"></h2>
+  <div id="answer" class="answer"></div>
+
+  <button onclick="showAnswer()">정답 보기</button>
+  <button onclick="markWrong()" class="secondary">오답으로 표시</button>
+  <button onclick="nextQuestion()">다음 문제</button>
+
+</div>
+
+<script>
+/* ===== 손발 제외 전신 근육 데이터 (완전판) ===== */
+const muscles = [
+  // Neck
+  {part:"neck",en:"Sternocleidomastoid",kr:"흉쇄유돌근/목빗근",o:"Manubrium, clavicle",i:"Mastoid process"},
+  {part:"neck",en:"Anterior scalene",kr:"앞사각근/전사각근",o:"C3–C6 TP",i:"1st rib"},
+  {part:"neck",en:"Middle scalene",kr:"중간사각근/중사각근",o:"C2–C7 TP",i:"1st rib"},
+  {part:"neck",en:"Posterior scalene",kr:"뒤사각근/후사각근",o:"C5–C7 TP",i:"2nd rib"},
+  {part:"neck",en:"Longus colli",kr:"경장근/긴목근",o:"C–T bodies",i:"C vertebrae"},
+  {part:"neck",en:"Longus capitis",kr:"두장근/긴머리근",o:"C3–C6 TP",i:"Occipital base"},
+  // Back
+  {part:"back",en:"Trapezius",kr:"승모근/등세모근",o:"Occiput–T12",i:"Clavicle, scapula"},
+  {part:"back",en:"Latissimus dorsi",kr:"광배근/넓은등근",o:"T6–L5",i:"Humerus"},
+  {part:"back",en:"Levator scapulae",kr:"견갑거근/어깨올림근",o:"C1–C4 TP",i:"Medial border scapula"},
+  {part:"back",en:"Rhomboid minor",kr:"작은마름근/소능형근",o:"C7–T1 SP",i:"Medial border scapula"},
+  {part:"back",en:"Rhomboid major",kr:"큰마름근/대능형근",o:"T2–T5 SP",i:"Medial border scapula"},
+  {part:"back",en:"Erector spinae",kr:"척추기립근/등곧은근",o:"Sacrum, vertebrae",i:"Ribs, vertebrae"},
+  // Chest
+  {part:"chest",en:"Pectoralis major",kr:"대흉근/큰가슴근",o:"Clavicle, sternum, ribs",i:"Humerus"},
+  {part:"chest",en:"Pectoralis minor",kr:"소흉근/작은가슴근",o:"Ribs 3–5",i:"Coracoid process"},
+  {part:"chest",en:"Serratus anterior",kr:"전거근/앞톱니근",o:"Ribs 1–8",i:"Medial border scapula"},
+  // Abdomen
+  {part:"abdomen",en:"Rectus abdominis",kr:"복직근/곧은배근",o:"Pubis",i:"Xiphoid process, ribs 5–7"},
+  {part:"abdomen",en:"External oblique",kr:"외복사근/바깥빗배근",o:"Ribs 5–12",i:"Iliac crest, linea alba"},
+  {part:"abdomen",en:"Internal oblique",kr:"내복사근/안쪽빗배근",o:"Iliac crest",i:"Ribs 10–12, linea alba"},
+  {part:"abdomen",en:"Transversus abdominis",kr:"복횡근/배가로근",o:"Costal cartilages, iliac crest",i:"Linea alba"},
+  {part:"abdomen",en:"Quadratus lumborum",kr:"요방형근/허리네모근",o:"Iliac crest",i:"12th rib, lumbar vertebrae"},
+  // Upper
+  {part:"upper",en:"Deltoid",kr:"삼각근/세모근",o:"Clavicle, scapula, acromion",i:"Deltoid tuberosity"},
+  {part:"upper",en:"Supraspinatus",kr:"극상근/위가시근",o:"Supraspinous fossa",i:"Greater tubercle"},
+  {part:"upper",en:"Infraspinatus",kr:"극하근/아래가시근",o:"Infraspinous fossa",i:"Greater tubercle"},
+  {part:"upper",en:"Teres minor",kr:"소원근/작은원근",o:"Lateral border scapula",i:"Greater tubercle"},
+  {part:"upper",en:"Subscapularis",kr:"견갑하근/어깨밑근",o:"Subscapular fossa",i:"Lesser tubercle"},
+  {part:"upper",en:"Teres major",kr:"대원근/큰원근",o:"Inferior angle scapula",i:"Intertubercular groove"},
+  {part:"upper",en:"Biceps brachii",kr:"상완이두근/두갈래팔근",o:"Scapula",i:"Radius"},
+  {part:"upper",en:"Brachialis",kr:"상완근/위팔근",o:"Anterior humerus",i:"Ulna"},
+  {part:"upper",en:"Triceps brachii",kr:"상완삼두근/세갈래팔근",o:"Scapula, humerus",i:"Olecranon"},
+  {part:"upper",en:"Coracobrachialis",kr:"오훼완근/부리위팔근",o:"Coracoid process",i:"Humerus"},
+  {part:"upper",en:"Anconeus",kr:"주근/팔꿈치근",o:"Lateral epicondyle",i:"Ulna"},
+  // Lower
+  {part:"lower",en:"Gluteus maximus",kr:"대둔근/큰볼기근",o:"Ilium, sacrum, coccyx",i:"Femur, IT tract"},
+  {part:"lower",en:"Gluteus medius",kr:"중둔근/중간볼기근",o:"Ilium",i:"Greater trochanter"},
+  {part:"lower",en:"Gluteus minimus",kr:"소둔근/작은볼기근",o:"Ilium",i:"Greater trochanter"},
+  {part:"lower",en:"Tensor fasciae latae",kr:"대퇴근막장근/넙다리근막긴장근",o:"ASIS",i:"IT tract"},
+  {part:"lower",en:"Piriformis",kr:"이상근/궁둥구멍근",o:"Sacrum",i:"Greater trochanter"},
+  {part:"lower",en:"Iliopsoas",kr:"장요근/엉덩허리근",o:"Lumbar vertebrae",i:"Lesser trochanter"},
+  {part:"lower",en:"Sartorius",kr:"봉공근/재봉근",o:"ASIS",i:"Tibia"},
+  {part:"lower",en:"Quadriceps femoris",kr:"대퇴사두근/넙다리네갈래근",o:"Femur, ilium",i:"Tibial tuberosity"},
+  {part:"lower",en:"Adductor longus",kr:"장내전근/긴모음근",o:"Pubis",i:"Femur"},
+  {part:"lower",en:"Adductor brevis",kr:"단내전근/짧은모음근",o:"Pubis",i:"Femur"},
+  {part:"lower",en:"Adductor magnus",kr:"대내전근/큰모음근",o:"Pubis, ischium",i:"Femur"},
+  {part:"lower",en:"Gracilis",kr:"박근/가는근",o:"Pubis",i:"Tibia"},
+  {part:"lower",en:"Biceps femoris",kr:"대퇴이두근/넙다리두갈래근",o:"Ischial tuberosity",i:"Fibula"},
+  {part:"lower",en:"Semitendinosus",kr:"반건양근/반힘줄근",o:"Ischial tuberosity",i:"Tibia"},
+  {part:"lower",en:"Semimembranosus",kr:"반막양근/반막근",o:"Ischial tuberosity",i:"Tibia"},
+  {part:"lower",en:"Tibialis anterior",kr:"전경골근/앞정강근",o:"Tibia",i:"Medial foot"},
+  {part:"lower",en:"Fibularis longus",kr:"장비골근/긴종아리근",o:"Fibula",i:"Medial foot"},
+  {part:"lower",en:"Fibularis brevis",kr:"단비골근/짧은종아리근",o:"Fibula",i:"Metatarsal V"},
+  {part:"lower",en:"Gastrocnemius",kr:"비복근/장딴지근",o:"Femur",i:"Calcaneus"},
+  {part:"lower",en:"Soleus",kr:"가자미근/넙치근",o:"Tibia, fibula",i:"Calcaneus"},
+  {part:"lower",en:"Plantaris",kr:"족저근/발바닥근",o:"Femur",i:"Calcaneus"},
+  {part:"lower",en:"Popliteus",kr:"슬와근/오금근",o:"Femur",i:"Tibia"},
+  {part:"lower",en:"Tibialis posterior",kr:"후경골근/뒤정강근",o:"Tibia, fibula",i:"Medial foot"},
+  {part:"lower",en:"Flexor digitorum longus",kr:"장지굴근/긴발가락굽힘근",o:"Tibia",i:"Phalanges"},
+  {part:"lower",en:"Flexor hallucis longus",kr:"장무지굴근/긴엄지굽힘근",o:"Fibula",i:"Distal phalanx"}
+];
+
+let wrong = [];
+let current;
+
+function filteredMuscles(){
+  const part=document.getElementById("partSelect").value;
+  if(part==="wrong") return wrong;
+  if(part==="all") return muscles;
+  return muscles.filter(m=>m.part===part);
+}
+
+function generateQuestion(m){
+  const mode=document.getElementById("modeSelect").value;
+  if(mode==="origin") return `${m.kr}의 기시는?`;
+  if(mode==="insertion") return `${m.kr}의 정지는?`;
+  if(mode==="both") return `${m.kr}의 기시와 정지는?`;
+
+  const q=[
+    `${m.o}에서 기시하는 근육은?`,
+    `${m.i}에 정지하는 근육은?`,
+    `${m.kr}의 기시는?`,
+    `${m.kr}의 정지는?`
+  ];
+  return q[Math.floor(Math.random()*q.length)];
+}
+
+function nextQuestion(){
+  const pool=filteredMuscles();
+  if(pool.length===0){
+    document.getElementById("question").innerText="출제할 문제가 없습니다.";
+    return;
+  }
+  current=pool[Math.floor(Math.random()*pool.length)];
+  document.getElementById("question").innerText=generateQuestion(current);
+  document.getElementById("answer").style.display="none";
+}
+
+function showAnswer(){
+  if(!current) return;
+  document.getElementById("answer").innerHTML=
+    `<strong>${current.en}</strong><br>
+     ${current.kr}<br><br>
+     <span class="small"><b>Origin:</b> ${current.o}<br>
+     <b>Insertion:</b> ${current.i}</span>`;
+  document.getElementById("answer").style.display="block";
+}
+
+function markWrong(){
+  if(current && !wrong.includes(current)) wrong.push(current);
+  alert("오답으로 저장됨");
+}
+
+nextQuestion();
+</script>
+</body>
+</html>
